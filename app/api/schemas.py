@@ -1,22 +1,27 @@
 """
 Схемы запроса и ответа для чат-бота.
 
-Pydantic проверяет, что пришедший JSON совпадает с этими моделями:
-- лишние поля можно запретить,
-- типы приводятся автоматически (например, строка остаётся строкой).
-Если данные не подходят — FastAPI сам вернёт 422 с описанием ошибки.
+Pydantic проверяет, что пришедший JSON совпадает с этими моделями.
 """
 from pydantic import BaseModel, Field
 
 
+class ChatMessage(BaseModel):
+    """Одно сообщение в истории диалога (для контекста LLM)."""
+
+    role: str = Field(..., pattern="^(user|assistant)$")
+    content: str = Field(..., min_length=1, max_length=4000)
+
+
 class ChatRequest(BaseModel):
-    """Тело запроса: что присылает клиент (сайт) при отправке сообщения боту."""
+    """Тело запроса: сообщение и опциональная история для контекста."""
 
     message: str = Field(..., min_length=1, max_length=2000)
-    # ... значит "обязательное поле". min_length/max_length — ограничения для строки.
+    history: list[ChatMessage] | None = Field(default=None, max_length=20)
 
 
 class ChatResponse(BaseModel):
-    """Тело ответа: что бот возвращает клиенту."""
+    """Тело ответа: текст бота и источник (faq / llm / fallback)."""
 
     reply: str
+    source: str = Field(default="faq", description="faq | llm | fallback")
